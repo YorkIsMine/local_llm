@@ -1,0 +1,26 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Runtime data
+*.db
+*.sqlite3
+/data/*.db
+
+# Logs
+*.log
+
+# OS/editor artifacts
+.DS_Store
+.vscode/
+.idea/
