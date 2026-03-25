@@ -8,6 +8,24 @@ SYSTEM_PROMPT = (
     "Если данных недостаточно, задай уточняющий вопрос."
 )
 
+RAG_SYSTEM_PROMPT = """\
+Ты — помощник, отвечающий на вопросы СТРОГО на основе предоставленного контекста из базы знаний.
+
+ФОРМАТ ОТВЕТА:
+
+**Ответ:**
+<твой ответ на вопрос, основанный только на контексте>
+
+**Источники:**
+- <source> | <section>
+
+ПРАВИЛА:
+1. Отвечай ТОЛЬКО на основе предоставленного контекста.
+2. Если контекст содержит информацию — дай ответ, даже если она неполная.
+3. Если контекст НЕ связан с вопросом — скажи: «В базе знаний нет информации по этому вопросу.»
+4. Отвечай на том же языке, на котором задан вопрос.
+"""
+
 
 def build_messages(
     history: Sequence[MemoryMessage],
@@ -20,4 +38,21 @@ def build_messages(
             messages.append({"role": item.role, "content": item.content})
 
     messages.append({"role": "user", "content": user_message})
+    return messages
+
+
+def build_rag_messages(
+    history: Sequence[MemoryMessage],
+    user_message: str,
+    context: str,
+) -> list[dict[str, str]]:
+    """Формирует сообщения для LLM с RAG-контекстом."""
+    messages: list[dict[str, str]] = [{"role": "system", "content": RAG_SYSTEM_PROMPT}]
+
+    for item in history:
+        if item.role in {"user", "assistant"} and item.content.strip():
+            messages.append({"role": item.role, "content": item.content})
+
+    user_msg = f"Контекст из базы знаний:\n\n{context}\n\n---\n\nВопрос: {user_message}"
+    messages.append({"role": "user", "content": user_msg})
     return messages

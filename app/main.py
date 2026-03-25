@@ -9,6 +9,7 @@ from app.handlers import setup_handlers
 from app.llm_service import OllamaService
 from app.logging_setup import setup_logging
 from app.memory import SQLiteMemory
+from app.rag.retriever import Retriever
 
 logger = logging.getLogger(__name__)
 
@@ -27,12 +28,29 @@ async def run() -> None:
         timeout=settings.request_timeout,
     )
 
+    # RAG retriever (полностью локальный)
+    retriever = None
+    if settings.rag_enabled:
+        retriever = Retriever(
+            index_dir=settings.rag_index_dir,
+            ollama_base_url=settings.ollama_base_url,
+            embedding_model=settings.rag_embedding_model,
+        )
+        if retriever.is_available():
+            logger.info("RAG index loaded from %s", settings.rag_index_dir)
+        else:
+            logger.warning(
+                "RAG index not found at %s. Run: python -m app.index_docs <docs_path>",
+                settings.rag_index_dir,
+            )
+
     router = Router()
     setup_handlers(
         router=router,
         memory=memory,
         llm_service=llm_service,
         max_history_messages=settings.max_history_messages,
+        retriever=retriever,
     )
 
     bot = create_bot(token=settings.telegram_bot_token)

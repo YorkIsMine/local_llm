@@ -13,7 +13,14 @@ class Settings(BaseSettings):
     ollama_model: str = Field(default="llama3", alias="OLLAMA_MODEL")
     sqlite_path: str = Field(default="data/bot_memory.db", alias="SQLITE_PATH")
     max_history_messages: int = Field(default=6, alias="MAX_HISTORY_MESSAGES")
-    request_timeout: float = Field(default=30.0, alias="REQUEST_TIMEOUT")
+    request_timeout: float = Field(default=9999.0, alias="REQUEST_TIMEOUT")
+
+    # RAG settings
+    rag_index_dir: str = Field(default="data/rag_index", alias="RAG_INDEX_DIR")
+    rag_embedding_model: str = Field(default="nomic-embed-text", alias="RAG_EMBEDDING_MODEL")
+    rag_top_k: int = Field(default=5, alias="RAG_TOP_K")
+    rag_threshold: float = Field(default=0.3, alias="RAG_THRESHOLD")
+    rag_enabled: bool = Field(default=True, alias="RAG_ENABLED")
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",
@@ -36,6 +43,14 @@ class Settings(BaseSettings):
     @field_validator("sqlite_path")
     @classmethod
     def validate_sqlite_path(cls, value: str) -> str:
+        path = Path(value)
+        if not path.is_absolute():
+            path = BASE_DIR / path
+        return str(path)
+
+    @field_validator("rag_index_dir")
+    @classmethod
+    def validate_rag_index_dir(cls, value: str) -> str:
         path = Path(value)
         if not path.is_absolute():
             path = BASE_DIR / path

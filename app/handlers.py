@@ -9,18 +9,22 @@ from aiogram.types import Message
 
 from app.llm_service import LLMResponse, OllamaService, OllamaServiceError
 from app.memory import SQLiteMemory
-from app.prompts import build_messages
+from app.prompts import build_messages, build_rag_messages
+from app.rag.retriever import Retriever
 
 logger = logging.getLogger(__name__)
 
 UNAVAILABLE_MESSAGE = (
     "Локальная модель сейчас недоступна. Проверьте, что Ollama запущена и модель загружена."
 )
+NO_RAG_CONTEXT = "В базе знаний нет информации по этому вопросу."
 LOADING_FRAMES = [
     "⏳ Запрос обрабатывается.",
     "⏳ Запрос обрабатывается..",
     "⏳ Запрос обрабатывается...",
 ]
+
+RELEVANCE_FLOOR = 0.35
 
 
 def setup_handlers(
@@ -28,13 +32,19 @@ def setup_handlers(
     memory: SQLiteMemory,
     llm_service: OllamaService,
     max_history_messages: int,
+    retriever: Retriever | None = None,
 ) -> None:
     @router.message(CommandStart())
     async def start_handler(message: Message) -> None:
+        rag_status = ""
+        if retriever and retriever.is_available():
+            rag_status = "\nRAG-режим активен — ответы основаны на базе знаний."
+        else:
+            rag_status = "\nRAG-индекс не найден — работаю без базы знаний."
         await message.answer(
             "Это Telegram-бот на локальной LLM через Ollama.\n"
             "Он не использует облачные модели.\n"
-            "Минимальная история диалога сохраняется локально в SQLite."
+            f"Минимальная история диалога сохраняется локально в SQLite.{rag_status}"
         )
 
     @router.message(F.text)
@@ -48,7 +58,26 @@ def setup_handlers(
         history = memory.get_recent_messages(chat_id=chat_id, limit=max_history_messages)
         memory.save_message(chat_id=chat_id, role="user", content=user_text)
 
-        llm_messages = build_messages(history=history, user_message=user_text)
+        # RAG: пытаемся найти контекст в базе знаний
+        rag_context = None
+        chunk_details = []
+        max_score = 0.0
+
+        if retriever and retriever.is_available():
+            try:
+                rag_context, chunk_details, max_score = retriever.build_context(user_text)
+            except Exception:
+                logger.exception("RAG retrieval failed, falling back to plain mode")
+                rag_context = None
+
+        # Выбираем режим: RAG или обычный
+        if rag_context and max_score >= RELEVANCE_FLOOR:
+            llm_messages = build_rag_messages(
+                history=history, user_message=user_text, context=rag_context,
+            )
+        else:
+            llm_messages = build_messages(history=history, user_message=user_text)
+
         status_message = await message.answer("⏳ Запрос обрабатывается")
         stop_loading = asyncio.Event()
         loading_task = asyncio.create_task(_animate_loading(status_message, stop_loading))
@@ -71,7 +100,7 @@ def setup_handlers(
             await loading_task
 
         memory.save_message(chat_id=chat_id, role="assistant", content=llm_response.content)
-        final_text = _format_final_message(llm_response)
+        final_text = _format_final_message(llm_response, chunk_details, max_score)
         try:
             await status_message.edit_text(final_text)
         except TelegramBadRequest:
@@ -94,9 +123,23 @@ async def _animate_loading(status_message: Message, stop_event: asyncio.Event) -
             pass
 
 
-def _format_final_message(llm_response: LLMResponse) -> str:
+def _format_final_message(
+    llm_response: LLMResponse,
+    chunk_details: list[dict] | None = None,
+    max_score: float = 0.0,
+) -> str:
+    parts = [llm_response.content]
+
+    # RAG info
+    if chunk_details:
+        sources = ", ".join(
+            f"{d['source']}:{d['section']}" for d in chunk_details[:3]
+        )
+        parts.append(f"\n📚 Источники: {sources} (score: {max_score:.2f})")
+
     stats = _format_speed_stats(llm_response)
-    return f"{llm_response.content}\n\n{stats}"
+    parts.append(f"\n{stats}")
+    return "\n".join(parts)
 
 
 def _format_speed_stats(llm_response: LLMResponse) -> str:

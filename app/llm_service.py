@@ -24,7 +24,7 @@ class OllamaService:
         self._model = model
         self._client = httpx.AsyncClient(
             base_url=base_url,
-            timeout=timeout,
+            timeout=httpx.Timeout(timeout, read=timeout),
             headers={"Content-Type": "application/json"},
         )
 
