@@ -26,6 +26,12 @@ async def run() -> None:
         base_url=settings.ollama_base_url,
         model=settings.ollama_model,
         timeout=settings.request_timeout,
+        temperature=settings.temperature,
+        max_tokens=settings.max_tokens,
+        num_ctx=settings.num_ctx,
+        top_p=settings.top_p,
+        top_k=settings.top_k,
+        repeat_penalty=settings.repeat_penalty,
     )
 
     # RAG retriever (полностью локальный)

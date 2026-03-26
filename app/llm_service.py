@@ -20,8 +20,28 @@ class LLMResponse:
 
 
 class OllamaService:
-    def __init__(self, base_url: str, model: str, timeout: float) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        model: str,
+        timeout: float,
+        *,
+        temperature: float = 0.3,
+        max_tokens: int = 1024,
+        num_ctx: int = 4096,
+        top_p: float = 0.9,
+        top_k: int = 40,
+        repeat_penalty: float = 1.1,
+    ) -> None:
         self._model = model
+        self._options: dict[str, Any] = {
+            "temperature": temperature,
+            "num_predict": max_tokens,
+            "num_ctx": num_ctx,
+            "top_p": top_p,
+            "top_k": top_k,
+            "repeat_penalty": repeat_penalty,
+        }
         self._client = httpx.AsyncClient(
             base_url=base_url,
             timeout=httpx.Timeout(timeout, read=timeout),
@@ -33,6 +53,7 @@ class OllamaService:
             "model": self._model,
             "messages": messages,
             "stream": False,
+            "options": self._options,
         }
 
         try:

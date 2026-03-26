@@ -15,6 +15,14 @@ class Settings(BaseSettings):
     max_history_messages: int = Field(default=6, alias="MAX_HISTORY_MESSAGES")
     request_timeout: float = Field(default=9999.0, alias="REQUEST_TIMEOUT")
 
+    # LLM generation parameters
+    temperature: float = Field(default=0.3, alias="TEMPERATURE")
+    max_tokens: int = Field(default=1024, alias="MAX_TOKENS")
+    num_ctx: int = Field(default=4096, alias="NUM_CTX")
+    top_p: float = Field(default=0.9, alias="TOP_P")
+    top_k: int = Field(default=40, alias="TOP_K_SAMPLING")
+    repeat_penalty: float = Field(default=1.1, alias="REPEAT_PENALTY")
+
     # RAG settings
     rag_index_dir: str = Field(default="data/rag_index", alias="RAG_INDEX_DIR")
     rag_embedding_model: str = Field(default="nomic-embed-text", alias="RAG_EMBEDDING_MODEL")
